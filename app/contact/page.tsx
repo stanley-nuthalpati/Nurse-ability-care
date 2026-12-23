@@ -1,6 +1,12 @@
 import { InnerPage, type ContactSubmissionStatus } from '@/components/site'
 
-const submissionStatuses: ContactSubmissionStatus[] = ['sent', 'invalid', 'failed', 'not-configured']
+const submissionStatuses: ContactSubmissionStatus[] = [
+  'sent',
+  'invalid',
+  'captcha',
+  'failed',
+  'not-configured',
+]
 
 export default async function ContactPage({
   searchParams,

@@ -6,6 +6,8 @@ export const runtime = 'nodejs'
 const maxRequestBytes = 10_000
 const emailPattern =
   /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?$/i
+const suspiciousMessagePattern =
+  /\b(?:SEO|search engine optimization|website visibility|website ranking|backlinks?|guest posts?|digital marketing|marketing services?)\b/i
 
 function responseForSubmission(request: Request, message: string, status: number, submission: string) {
   if (request.headers.get('content-type')?.includes('application/json')) {
@@ -55,7 +57,10 @@ export async function POST(request: Request) {
   const serviceOfInterest = textField(payload.serviceOfInterest, 120)
   const message = textField(payload.message, 4000)
   const website = textField(payload.website ?? '', 200)
-  const phoneDigits = phone?.replace(/\D/g, '') ?? ''
+  const captchaLeft = Number(payload.captchaLeft)
+  const captchaRight = Number(payload.captchaRight)
+  const captchaAddend = Number(payload.captchaAddend)
+  const captchaAnswer = textField(payload.captchaAnswer, 2)
 
   if (website === null) {
     return responseForSubmission(request, 'Please submit a valid enquiry.', 400, 'invalid')
@@ -71,6 +76,28 @@ export async function POST(request: Request) {
   }
 
   if (
+    !Number.isInteger(captchaLeft) ||
+    captchaLeft < 2 ||
+    captchaLeft > 9 ||
+    !Number.isInteger(captchaRight) ||
+    captchaRight < 2 ||
+    captchaRight > 9 ||
+    !Number.isInteger(captchaAddend) ||
+    captchaAddend < 1 ||
+    captchaAddend > 9 ||
+    captchaAnswer !== String(captchaLeft * captchaRight + captchaAddend)
+  ) {
+    return responseForSubmission(
+      request,
+      'Please answer the security question correctly.',
+      400,
+      'captcha',
+    )
+  }
+
+  const phoneDigits = phone?.replace(/\D/g, '') ?? ''
+  const linkCount = message?.match(/https?:\/\/|www\./gi)?.length ?? 0
+  if (
     !fullName ||
     !email ||
     !emailPattern.test(email) ||
@@ -80,6 +107,8 @@ export async function POST(request: Request) {
     phoneDigits.length > 15 ||
     !serviceOfInterest ||
     !message ||
+    linkCount > 1 ||
+    suspiciousMessagePattern.test(message) ||
     (payload.privacyConsent !== true && payload.privacyConsent !== 'on')
   ) {
     return responseForSubmission(

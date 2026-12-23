@@ -200,7 +200,12 @@ export function HomePage() {
 
 export function ServicesOverview() { return <section className="services section"><div className="container"><div className="section-heading"><p className="eyebrow">How we can help</p><h2>Support for everyday living.</h2><p>Individualised services designed to help you feel more confident, connected and in control.</p></div><div className="service-grid">{services.slice(0,6).map(([title,text],i) => <Link href="/services" className="service-card" key={title}><span className="service-number">0{i+1}</span><h3>{title}</h3><p>{text}</p><span className="card-arrow"><ArrowRight /></span></Link>)}</div><Link className="button button-secondary centered-button" href="/services">View all services <ArrowRight /></Link></div></section> }
 
-export type ContactSubmissionStatus = 'sent' | 'invalid' | 'failed' | 'not-configured'
+export type ContactSubmissionStatus =
+  | 'sent'
+  | 'invalid'
+  | 'captcha'
+  | 'failed'
+  | 'not-configured'
 
 export function InnerPage({
   type,
@@ -258,13 +263,27 @@ function AboutContent({ onAppointment }: { onAppointment: () => void }) {
   </div></section>
 }
 function CareersContent() { return <section className="section"><div className="container careers-invitation"><div className="careers-copy"><p className="eyebrow">Work with purpose</p><h2>Bring your care, communication and curiosity.</h2><p>We value people who are compassionate, reliable, collaborative and committed to participant choice. If you share those values, we would love to hear from you.</p><div className="check-list"><p><Check /> Compassion and integrity</p><p><Check /> Clear communication and teamwork</p><p><Check /> Relevant experience and qualifications</p><p><Check /> A commitment to learning</p></div><a className="button button-primary careers-join" href={whatsapp} target="_blank" rel="noopener noreferrer">Join Now <ArrowRight /></a></div></div></section> }
+function makeCaptchaNumbers() {
+  return {
+    left: Math.floor(Math.random() * 8) + 2,
+    right: Math.floor(Math.random() * 8) + 2,
+    addend: Math.floor(Math.random() * 9) + 1,
+  }
+}
+
 function ContactContent({ initialSubmission }: { initialSubmission?: ContactSubmissionStatus }) {
   const [isSending, setIsSending] = useState(false)
+  const [captchaNumbers, setCaptchaNumbers] = useState({ left: 3, right: 4 })
+  const [captchaAnswer, setCaptchaAnswer] = useState('')
   const isSendingRef = useRef(false)
+  useEffect(() => {
+    setCaptchaNumbers(makeCaptchaNumbers())
+  }, [])
   const [feedback, setFeedback] = useState<{ type: 'error'; message: string } | null>(() => {
     if (!initialSubmission || initialSubmission === 'sent') return null
     const messages: Record<Exclude<ContactSubmissionStatus, 'sent'>, string> = {
       invalid: 'Please check the required details and privacy consent.',
+      captcha: 'Please answer the security question correctly.',
       failed: 'We could not send your enquiry just now. Please try again or contact our team directly.',
       'not-configured': 'Email delivery is not configured yet. Please contact our team by phone or email.',
     }
@@ -275,9 +294,9 @@ function ContactContent({ initialSubmission }: { initialSubmission?: ContactSubm
   async function submitEnquiry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (isSendingRef.current) return
-    isSendingRef.current = true
     const form = event.currentTarget
     const formData = new FormData(form)
+    isSendingRef.current = true
     setIsSending(true)
     setFeedback(null)
     setConfirmationOpen(false)
@@ -293,6 +312,10 @@ function ContactContent({ initialSubmission }: { initialSubmission?: ContactSubm
           serviceOfInterest: formData.get('serviceOfInterest'),
           message: formData.get('message'),
           website: formData.get('website'),
+          captchaLeft: formData.get('captchaLeft'),
+          captchaRight: formData.get('captchaRight'),
+          captchaAddend: formData.get('captchaAddend'),
+          captchaAnswer: formData.get('captchaAnswer'),
           privacyConsent: formData.get('privacyConsent') === 'on',
         }),
       })
@@ -314,6 +337,8 @@ function ContactContent({ initialSubmission }: { initialSubmission?: ContactSubm
     } finally {
       isSendingRef.current = false
       setIsSending(false)
+      setCaptchaAnswer('')
+      setCaptchaNumbers(makeCaptchaNumbers())
     }
   }
 
@@ -343,6 +368,22 @@ function ContactContent({ initialSubmission }: { initialSubmission?: ContactSubm
         <label className="check-label"><input name="privacyConsent" type="checkbox" required /> I agree to the Privacy Policy.</label>
         <Link href="/privacy">Read our Privacy Policy</Link>
       </div>
+      <input type="hidden" name="captchaLeft" value={captchaNumbers.left} />
+      <input type="hidden" name="captchaRight" value={captchaNumbers.right} />
+      <input type="hidden" name="captchaAddend" value={captchaNumbers.addend} />
+      <label>
+        Security check: what is {captchaNumbers.left} × {captchaNumbers.right} + {captchaNumbers.addend}?
+        <input
+          name="captchaAnswer"
+          type="number"
+          inputMode="numeric"
+          min={5}
+          max={90}
+          required
+          value={captchaAnswer}
+          onChange={event => setCaptchaAnswer(event.currentTarget.value)}
+        />
+      </label>
       {feedback && <p className={`form-feedback ${feedback.type}`} role={feedback.type === 'error' ? 'alert' : 'status'}>{feedback.message}</p>}
       <button className="button button-primary" type="submit" disabled={isSending}>
         {isSending ? 'Sending enquiry…' : 'Send enquiry'} {!isSending && <ArrowRight />}
